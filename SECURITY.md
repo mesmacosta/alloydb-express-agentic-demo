@@ -52,4 +52,4 @@ When graduating a prototype from an **AlloyDB Express** sandbox to production wo
 
 If you discover a security flaw in this template repository:
 - **Do not** open a public GitHub issue with exploit details or exposed project identifiers.
-- Contact the maintainer privately via GitHub Security Advisories or the profile listed in `README.md`.
+- Contact the maintainer ([@mesmacosta](https://github.com/mesmacosta)) privately via [GitHub Security Advisories](https://github.com/mesmacosta/alloydb-express-agentic-demo/security/advisories).

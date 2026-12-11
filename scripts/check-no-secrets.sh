@@ -105,6 +105,7 @@ const regexDetectors = [
   { label: "GCP billing account ID", re: /\b0[0-9A-F]{5}-[0-9A-F]{6}-[0-9A-F]{6}\b/i },
   { label: "Google API key", re: /\bAIza[0-9A-Za-z_-]{35}\b/ },
   { label: "Google OAuth token", re: /\bya29\.[0-9A-Za-z_-]{20,}\b/ },
+  { label: "GitHub token", re: /\bgh[pousr]_[A-Za-z0-9]{20,}\b/ },
   { label: "Private key PEM block", re: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
   { label: "GCP SA private_key_id", re: /"private_key_id"\s*:\s*"[0-9a-f]{20,}"/ },
   {

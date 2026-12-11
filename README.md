@@ -39,6 +39,14 @@ This architecture is designed to **run inside AlloyDB Express’s monthly free q
 
 ---
 
+## Architecture
+
+IdeaVault separates SQL/in-database AI execution from read-only telemetry into two independent lanes so observing a paused instance never resets AlloyDB Express's 15-minute scale-to-zero timer:
+
+![IdeaVault Two-Lane Zero-Wake Architecture](docs/assets/architecture.png)
+
+---
+
 ## Visual Walkthrough
 
 ### Standby RPG Arena, Winning Trophy Finale & Idea Graveyard Finale
@@ -125,9 +133,11 @@ Everything in this repository has been provisioned and tested end-to-end against
 
 ## 5-Minute Quickstart
 
-### 1. Configure `.env` & Install Safety Checks
+### 1. Clone, Configure `.env` & Install Safety Checks
 
 ```bash
+git clone https://github.com/mesmacosta/alloydb-express-agentic-demo.git
+cd alloydb-express-agentic-demo
 cp .env.example .env
 chmod 600 .env
 ```
@@ -234,6 +244,8 @@ Monitor AlloyDB Express scale-to-zero compute (`vcpus == 0` / `$0.00/hr`), model
 ./scripts/dashboard.sh --export-svg # Leak-checked 120x38 masked SVG saved 0600 under .local/screenshots/
 ```
 
+![Zero-Wake Terminal Observability Dashboard](docs/assets/terminal-dashboard.png)
+
 ---
 
 ## Enterprise Security & Best Practices
@@ -245,3 +257,7 @@ Building fast shouldn't mean building recklessly. This repo demonstrates a Zero-
 - **Multi-Layer Blast-Radius Locks:** Shell scripts, OpenTofu (`lifecycle { precondition }`), Node.js (`db.js`), and Python (`connect_alloydb_express.py`) all refuse to run if CLI configs, env overrides, ADC token identity, or live project numbers drift from your intended sandbox.
 - **Hardened Local Web & In-SQL AI Boundaries:** `server.js` binds strictly to `127.0.0.1`, enforces `Host`/`Origin` allowlisting across all non-safe methods (`POST`/`PATCH`/`PUT`/`DELETE`), strict CSP (`script-src 'self'`; `style-src 'self'`), `zod` schema validation, untrusted-excerpt delimiters around retrieved Vault rows inside bounded `<= 4,000`-char `ai.generate()` prompts, and fail-closed monthly LLM/embedding caps in `budget.js`.
 - **Production Graduation Path:** For corporate/production deployments, pair Express's Org Policy & VPC Service Controls inheritance with Private Service Connect (PSC), **IAM Database Authentication** (`--auto-iam-authn` using the Terraform-created `ideavault-app` SA), **Secret Manager + CMEK**, separate DDL/DML PostgreSQL roles, and AlloyDB's one-click HA upgrade.
+
+---
+
+**Maintainer:** [@mesmacosta](https://github.com/mesmacosta) · **License:** [MIT](./LICENSE)
