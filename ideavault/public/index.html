@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IdeaVault — Multi-Agent Roundtable on AlloyDB Express</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="container">
+    <header class="topbar">
+      <div class="brand-row">
+        <div class="brand">
+          <h1>⚡ IdeaVault</h1>
+          <p>AlloyDB Express · In-SQL AI Roundtable</p>
+        </div>
+        <nav class="tab-nav" role="tablist" aria-label="Workspace Views">
+          <button type="button" class="tab-btn active" id="tabBtnRoundtable" data-tab="roundtable" role="tab" aria-selected="true">
+            Roundtable
+          </button>
+          <button type="button" class="tab-btn" id="tabBtnVault" data-tab="vault" role="tab" aria-selected="false">
+            Vault <span class="tab-count" id="vaultCountBadge"></span>
+          </button>
+        </nav>
+      </div>
+
+      <div class="topbar-actions">
+        <div class="db-pill" id="dbPill" aria-live="polite">
+          <span class="dot standby" id="dbDot"></span>
+          <span id="dbStatusText">Standby · 0 DB sockets</span>
+        </div>
+        <div class="spend-pill" id="estSpendPill" title="Month-to-date conservative AI estimate">
+          Est. Spend: $0.00 · 0/20
+        </div>
+        <button type="button" class="btn-stop hidden" id="stopRoundtableBtn" disabled>STOP</button>
+        <button type="button" class="secondary-btn" id="resetDemoBtn">Reset Demo</button>
+        <details class="settings-popover" id="settingsDetails">
+          <summary class="secondary-btn" aria-label="Settings and Masking">⚙ Settings</summary>
+          <div class="settings-menu">
+            <button type="button" class="btn-mask full-width" id="maskToggleBtn" aria-pressed="false">
+              Screenshot Mask: OFF
+            </button>
+            <div class="settings-gauge">
+              <span class="gauge-label" id="budgetRunsText">Daily Runs: 0 / 20</span>
+              <progress id="budgetRunsProgress" max="20" value="0"></progress>
+            </div>
+            <div class="settings-gauge">
+              <span class="gauge-label" id="budgetCharsText">Embed Chars (MTD): 0 / 100k</span>
+              <progress id="budgetCharsProgress" max="100000" value="0"></progress>
+            </div>
+            <div class="settings-gauge">
+              <span class="gauge-label" id="budgetUsdText">Est. LLM (MTD): $0.00 / $1.00</span>
+              <progress id="budgetUsdProgress" max="100" value="0"></progress>
+            </div>
+          </div>
+        </details>
+      </div>
+    </header>
+
+    <div class="error-banner" id="errorBanner" role="alert"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <!-- TAB 1: MULTI-AGENT ROUNDTABLE HUB -->
+    <main id="tabRoundtable" role="tabpanel">
+      <div class="empty-vault-cta hidden" id="emptyVaultCta" role="status">
+        <span>Your pgvector Vault is empty — seed 5 sample ideas so Step 2 demonstrates real semantic overlaps on Run #1.</span>
+        <button type="button" class="secondary-btn" id="seedVaultCtaBtn">+ Seed 5 Demo Ideas</button>
+      </div>
+
+      <section class="starter-bar" aria-label="Starter Idea Selector">
+        <div class="starter-chips" id="starterChips">
+          <button type="button" class="starter-chip active" data-starter="overlap-critic">AI Agent Deduplicator</button>
+          <button type="button" class="starter-chip" data-starter="pr-sandbox">PR DB Branching</button>
+          <button type="button" class="starter-chip" data-starter="cost-guard">SQL Cost Guardrail</button>
+          <button type="button" class="starter-chip trap-chip" data-starter="bloat-trap">Blockchain SQL (Trap)</button>
+          <button type="button" class="starter-chip" id="customStarterChip" data-starter="custom">Custom...</button>
+        </div>
+
+        <div class="starter-actions">
+          <button type="button" class="primary compact-btn" id="runRoundtableBtn">▶ Run Roundtable</button>
+          <button type="button" class="secondary-btn" id="replayDemoBtn" aria-pressed="false">↻ Replay Demo (Loop)</button>
+        </div>
+      </section>
+
+      <section class="card custom-idea-bar hidden" id="customIdeaBar" aria-label="Custom Roundtable Idea">
+        <div class="custom-idea-fields">
+          <input id="customTitleInput" maxlength="160" placeholder="Custom idea title (e.g., Auto-indexed pgvector cache for CLI agents)" />
+          <input id="customNotesInput" maxlength="1200" placeholder="Short architectural pitch to critique in AlloyDB SQL..." />
+        </div>
+      </section>
+
+      <div class="roundtable-grid">
+        <!-- LEFT: ANIMATED ALLOYDB EXPRESS HUB + SQL TRACE LEDGER -->
+        <section class="card hub-card">
+          <div class="card-header-row compact-row">
+            <div>
+              <h2>AlloyDB Express Hub</h2>
+              <p class="subtitle compact">In-SQL ai.generate() · pgvector HNSW · Live MCP Port</p>
+            </div>
+            <span class="sql-mode-badge">Zero ML SDKs</span>
+          </div>
+
+          <div class="hub-svg-stage" id="hubSvgContainer"></div>
+
+          <div class="trace-ledger-header">
+            <span>SQL Trace Ledger (latest 3 queries)</span>
+          </div>
+          <div class="sql-trace-ledger" id="sqlTraceLedger" aria-live="polite"></div>
+          <div class="mcp-dock-status" id="mcpDockStatus" aria-live="polite"></div>
+        </section>
+
+        <!-- RIGHT: STAGE RAIL + EVOLVING IDEA CARD -->
+        <section class="card idea-stage-card">
+          <div id="ideaCardContainer" aria-live="polite"></div>
+        </section>
+      </div>
+    </main>
+
+    <!-- TAB 2: VAULT, SEMANTIC MEMORY MAP & LIVE FEED -->
+    <section id="tabVault" class="hidden" role="tabpanel">
+      <div class="grid">
+        <section class="card">
+          <h2>Capture a Spark</h2>
+          <p class="subtitle">Embeddings generate inside AlloyDB SQL via <code>text-embedding-005</code>.</p>
+          <form id="ideaForm">
+            <label for="title">Idea Title</label>
+            <input id="title" maxlength="160" placeholder="e.g., Ephemeral DB-per-PR runner for coding agents" required />
+
+            <label for="notes">Problem &amp; Architecture</label>
+            <textarea id="notes" maxlength="4000" placeholder="Spin up an auto-pausing AlloyDB Express sandbox via MCP before an agent runs SQL tests..." required></textarea>
+
+            <label for="tags">Tags (comma-separated)</label>
+            <input id="tags" maxlength="400" placeholder="agents, postgres, mcp" />
+
+            <button type="submit" class="primary" id="saveBtn">Save Spark to AlloyDB</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <div class="card-header-row">
+            <h2>Related Sparks Radar</h2>
+            <button type="button" class="secondary-btn" id="radarGateBtn" aria-pressed="false">
+              Live Radar: Paused — Click to Search
+            </button>
+          </div>
+          <p class="subtitle">Standby protects scale-to-zero until you arm Live Radar or click Sync DB.</p>
+          <input id="searchInput" maxlength="500" placeholder="Search by meaning (arm Live Radar first to search on typing)..." />
+          <div id="relatedContainer" aria-live="polite">
+            <p class="subtitle">Live Radar is paused in Zero-Wake Standby.</p>
+          </div>
+        </section>
+      </div>
+
+      <section class="vault-list-section">
+        <div class="filters-row">
+          <div class="filters">
+            <button type="button" class="filter-btn vault-filter-btn active" data-status="" aria-pressed="true">All Sparks</button>
+            <button type="button" class="filter-btn vault-filter-btn" data-status="seed" aria-pressed="false">🌱 Seed</button>
+            <button type="button" class="filter-btn vault-filter-btn" data-status="prototyping" aria-pressed="false">🛠️ Prototyping</button>
+            <button type="button" class="filter-btn vault-filter-btn" data-status="shipped" aria-pressed="false">🚀 Shipped</button>
+          </div>
+          <div class="section-actions">
+            <button type="button" class="secondary-btn" id="seedDemoVaultBtn">+ Seed 5 Demo Ideas</button>
+            <button type="button" class="secondary-btn" id="wakeVaultBtn">Wake &amp; Load Vault</button>
+          </div>
+        </div>
+        <div class="ideas-list" id="ideasList"></div>
+      </section>
+
+      <div class="mission-split">
+        <section class="card constellation-card">
+          <div class="card-header-row">
+            <div>
+              <h2>Semantic Memory Map</h2>
+              <p class="subtitle compact">Ideas clustered by in-DB pgvector cosine similarity</p>
+            </div>
+            <div class="section-actions">
+              <span class="score-badge" id="constellationMetaBadge">Sample Preview</span>
+              <button type="button" class="secondary-btn" id="seedDemoBtn">+ Seed 5 Demo Ideas</button>
+              <button type="button" class="secondary-btn" id="syncVaultBtn">Sync DB</button>
+            </div>
+          </div>
+
+          <div class="info-note hidden" id="constellationGuidance"></div>
+          <div class="svg-stage map-stage" id="constellationSvgContainer"></div>
+          <div class="constell-inspector" id="constellationInspector" tabindex="0">
+            Hover or click any spark pill to inspect status and top semantic neighbors.
+          </div>
+        </section>
+
+        <section class="card feed-card">
+          <div class="card-header-row">
+            <h2>Live Agent Feed</h2>
+            <div class="filters compact-filters">
+              <button type="button" class="filter-btn feed-filter-btn active" data-feed-filter="all" aria-pressed="true">
+                All
+              </button>
+              <button type="button" class="filter-btn feed-filter-btn" data-feed-filter="mcp" aria-pressed="false">
+                MCP
+              </button>
+              <button type="button" class="filter-btn feed-filter-btn" data-feed-filter="roundtable" aria-pressed="false">
+                Roundtable
+              </button>
+            </div>
+          </div>
+
+          <div class="hybrid-feed-list" id="hybridFeedList"></div>
+        </section>
+      </div>
+    </section>
+
+    <footer class="footer-tip">
+      Terminal observability (0 DB sockets): <code>./scripts/dashboard.sh</code>
+    </footer>
+  </div>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>

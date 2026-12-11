@@ -1,0 +1,26 @@
+{
+  "name": "ideavault-alloydb-express",
+  "version": "0.1.0",
+  "description": "Agent-ready Second Brain (Web UI + MCP Server) powered by AlloyDB Express Free Tier and in-database vector embeddings.",
+  "type": "module",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node --watch src/server.js",
+    "mcp": "node src/mcp-server.js",
+    "db:init": "node scripts/init-schema.js",
+    "test": "node --test test/*.test.js",
+    "test:sandbox": "node scripts/test-agent-sandbox.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.20.0",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "pg": "^8.13.3",
+    "zod": "^4.6.7"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "license": "MIT"
+}

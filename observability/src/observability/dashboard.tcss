@@ -1,0 +1,30 @@
+Screen {
+    background: $surface;
+}
+
+#dashboard-scroll {
+    padding: 0 1;
+}
+
+#undersized-notice {
+    display: none;
+    height: 1fr;
+    content-align: center middle;
+    text-align: center;
+    color: $warning;
+    text-style: bold;
+    padding: 2;
+}
+
+GlossaryModalScreen {
+    align: center middle;
+}
+
+#glossary-dialog {
+    width: 76;
+    max-width: 90%;
+    height: auto;
+    border: round $accent;
+    background: $panel;
+    padding: 1 2;
+}
