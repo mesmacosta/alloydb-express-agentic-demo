@@ -328,7 +328,7 @@ def _build_recent_events_table(vm: DashboardViewModel) -> Table:
             op_cell,
             Text(str(ev.get("latency_ms", 0))),
             Text(str(ev.get("embedding_chars", 0))),
-            Text(f"{sim_val:.3f}" if sim_val is not None else "—"),
+            Text(f"{sim_val:.3f}" if sim_val is not None else "-"),
         )
 
     return events_table
@@ -476,7 +476,7 @@ def export_masked_svg(
         legacy_windows=False,
     )
     svg_console.print(build_dashboard_renderable(masked_vm, compact=False))
-    svg_xml = svg_console.export_svg(title="IdeaVault — AlloyDB Express Observability")
+    svg_xml = svg_console.export_svg(title="IdeaVault: AlloyDB Express Observability")
 
     assert_no_leaks(
         svg_xml,

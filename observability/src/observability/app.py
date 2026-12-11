@@ -57,7 +57,7 @@ class ObservabilityApp(App[None]):
     """Zero-wake AlloyDB Express terminal observability TUI."""
 
     CSS_PATH = "dashboard.tcss"
-    TITLE = "IdeaVault — AlloyDB Express Observability"
+    TITLE = "IdeaVault: AlloyDB Express Observability"
 
     BINDINGS: ClassVar[list[Binding]] = [
         Binding("m", "toggle_mask", "Mask", priority=True),

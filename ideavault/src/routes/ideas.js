@@ -8,6 +8,16 @@ import {
 } from "../schemas.js";
 import { mapRoundtableError } from "../roundtable.js";
 
+const MISSING_ENV_MESSAGE =
+  "Missing repo-root .env configuration. Copy .env.example to .env (chmod 600 .env) or use Replay Demo (Loop).";
+
+function isMissingEnvError(err) {
+  return (
+    err?.code === "ENOENT" ||
+    /HARD GUARDRAIL: Missing repo-root \.env/i.test(String(err?.message || ""))
+  );
+}
+
 export const DEMO_SPARKS = Object.freeze([
   {
     title: "Branch-per-PR Agent Sandbox",
@@ -80,8 +90,11 @@ export function createIdeasRouter({
       const status = await db.pingDatabase({ actor: "web" });
       await tailer.pollNow().catch(() => {});
       res.json(status);
-    } catch {
+    } catch (err) {
       await tailer.pollNow().catch(() => {});
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(503).json({
         ok: false,
         error: "Database unreachable or uninitialized.",
@@ -102,7 +115,10 @@ export function createIdeasRouter({
 
       const ideas = await db.listIdeas({ status: rawStatus, actor: "web", emitTelemetry: false });
       res.json({ ideas });
-    } catch {
+    } catch (err) {
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(500).json({ error: "Failed to load ideas." });
     }
   });
@@ -150,8 +166,11 @@ export function createIdeasRouter({
       }
       await tailer.pollNow().catch(() => {});
       res.json({ matches });
-    } catch {
+    } catch (err) {
       await tailer.pollNow().catch(() => {});
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(500).json({ error: "Semantic search failed." });
     }
   });
@@ -215,8 +234,11 @@ export function createIdeasRouter({
       }
 
       res.status(201).json({ idea, related });
-    } catch {
+    } catch (err) {
       await tailer.pollNow().catch(() => {});
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(500).json({ error: "Failed to save idea." });
     }
   });
@@ -290,8 +312,11 @@ export function createIdeasRouter({
       }
 
       res.status(seededCount > 0 ? 201 : 200).json({ seededCount, ideas, constellation });
-    } catch {
+    } catch (err) {
       await tailer.pollNow().catch(() => {});
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(503).json({
         error: "Database unreachable or uninitialized. Start ./scripts/proxy.sh and run npm run db:init.",
       });
@@ -330,8 +355,11 @@ export function createIdeasRouter({
       }
 
       res.json({ idea: updated });
-    } catch {
+    } catch (err) {
       await tailer.pollNow().catch(() => {});
+      if (isMissingEnvError(err)) {
+        return res.status(503).json({ errorCode: "ENV_MISSING", error: MISSING_ENV_MESSAGE });
+      }
       res.status(500).json({ error: "Failed to update idea status." });
     }
   });
@@ -352,7 +380,10 @@ export function createIdeasRouter({
       const mapped = mapRoundtableError(err, db);
       return res.status(mapped.httpStatus).json({
         errorCode: mapped.errorCode,
-        error: "Failed to sync IdeaVault & 2D Constellation with AlloyDB Express.",
+        error:
+          mapped.errorCode === "ENV_MISSING"
+            ? mapped.message
+            : "Failed to sync IdeaVault & 2D Constellation with AlloyDB Express.",
       });
     }
   });

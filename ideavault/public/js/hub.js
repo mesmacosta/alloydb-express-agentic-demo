@@ -111,7 +111,7 @@ function createDomEl(tag, { className = "", text = "" } = {}) {
 }
 
 function formatLatencyText(ms) {
-  if (ms == null || Number.isNaN(Number(ms))) return "—";
+  if (ms == null || Number.isNaN(Number(ms))) return "-";
   const rounded = Math.round(Number(ms));
   return rounded >= 1000 ? `${(rounded / 1000).toFixed(2)}s` : `${rounded}ms`;
 }
@@ -514,7 +514,7 @@ export function createHubController({ svgContainer, ledgerContainer }) {
         emptyRow.append(
           createDomEl("span", { className: "trace-source", text: "Idle" }),
           createDomEl("span", { className: "trace-op", text: "Waiting for next AlloyDB SQL turn..." }),
-          createDomEl("span", { className: "trace-ms", text: "—" })
+          createDomEl("span", { className: "trace-ms", text: "-" })
         );
         frag.append(emptyRow);
         continue;

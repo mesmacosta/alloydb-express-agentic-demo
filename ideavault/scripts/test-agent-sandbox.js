@@ -23,7 +23,7 @@ const __dirname = path.dirname(__filename);
  *
  * With AlloyDB Express's fast scripted provisioning (~26s) and 50 CU-hours/month Free Tier,
  * an AI coding agent (like Antigravity) can run this real end-to-end suite
- * against actual PostgreSQL 18 + Vertex AI embeddings—and let the instance
+ * against actual PostgreSQL 18 + Vertex AI embeddings, and let the instance
  * scale back down to $0 15 minutes later.
  */
 async function runSandboxSuite() {

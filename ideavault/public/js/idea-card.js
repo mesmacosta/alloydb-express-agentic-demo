@@ -113,7 +113,7 @@ function buildStageRail({ activeIndex, completedMaxIndex, selectedStep, onSelect
 const FIDELITY_META = Object.freeze({
   faithful: { cls: "fidelity-badge faithful", label: "faithful to pitch" },
   heavy_pivot: { cls: "fidelity-badge heavy-pivot", label: "Heavy pivot" },
-  drift: { cls: "fidelity-badge drift", label: "Drift warning — review before saving" },
+  drift: { cls: "fidelity-badge drift", label: "Drift warning: review before saving" },
 });
 
 function buildOutcomeBanner(run, status, maskEnabled) {
@@ -340,7 +340,7 @@ function buildCardFooter(run, { status, isPromoting, onPromote, onViewVault }) {
   } else if (status === "idle") {
     promoteBtn.title = "Run a Roundtable to promote the refined spark";
   } else if (lose) {
-    promoteBtn.title = "Rejected by Roundtable — click only if you want to override";
+    promoteBtn.title = "Rejected by Roundtable; click only if you want to override";
   }
   promoteBtn.addEventListener("click", () => {
     if (run.runId && !run.promotedIdeaId && !run.isReplay) {

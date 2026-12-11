@@ -110,7 +110,7 @@ const LOSE_SCENARIO = Object.freeze({
     step: "REFINE_VERDICT",
     stance: "reject",
     message:
-      "Cut to zero bloat — trivial CRUD should stay native PostgreSQL. Sent to the Idea Graveyard!",
+      "Cut to zero bloat; trivial CRUD should stay native PostgreSQL. Sent to the Idea Graveyard!",
     sqlOp: "ai.generate() + INSERT roundtable_runs",
     sqlMs: 940,
   },

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import fsp from "node:fs/promises";
+import http from "node:http";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -9,12 +10,13 @@ import {
   estimateLlmMicros,
   OUTPUT_THINKING_FLOOR,
 } from "../src/budget.js";
-import { clampRoundtableLimits } from "../src/config.js";
+import { clampRoundtableLimits, loadEnvAndConfig } from "../src/config.js";
 import { computeClassicalMds } from "../src/constellation.js";
 import { createActivityTailer } from "../src/live-stream.js";
 import { handleSaveIdea } from "../src/mcp-server.js";
 import { createMissionCache } from "../src/mission-cache.js";
 import { buildBoundedPrompt, createRoundtableEngine, mapRoundtableError } from "../src/roundtable.js";
+import { createApp } from "../src/server.js";
 import {
   ArchitectProposalSchema,
   normalizeTags,
@@ -1333,4 +1335,137 @@ test("MCP handleSaveIdea blocks >=85% duplicates by default and allows save with
   assert.equal(budgetBlocked.isError, true);
   assert.equal(createCalls, 1);
   assert.ok(budgetBlocked.content[0].text.includes("99990/100000"));
+});
+
+test("mapRoundtableError maps ENOENT missing-.env errors to HTTP 503 ENV_MISSING", async () => {
+  const enoentErr = new Error("ENOENT: no such file or directory, open '/tmp/.env'");
+  enoentErr.code = "ENOENT";
+  const mappedEnoent = mapRoundtableError(enoentErr);
+  assert.equal(mappedEnoent.errorCode, "ENV_MISSING");
+  assert.equal(mappedEnoent.httpStatus, 503);
+  assert.match(mappedEnoent.message, /Replay Demo \(Loop\)/);
+
+  const guardrailErr = new Error(
+    "HARD GUARDRAIL: Missing repo-root .env file. Run `cp .env.example .env && chmod 600 .env`."
+  );
+  const mappedGuardrail = mapRoundtableError(guardrailErr);
+  assert.equal(mappedGuardrail.errorCode, "ENV_MISSING");
+  assert.equal(mappedGuardrail.httpStatus, 503);
+
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), "ideavault-proto-cfg-"));
+  try {
+    const protoCfg = loadEnvAndConfig({
+      envPath: path.join(tmpDir, ".env"),
+      callerEnv: {},
+      requireDb: false,
+    });
+    assert.equal(protoCfg.prototypeMode, true);
+  } finally {
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("createApp({ prototypeMode: true }) flags standby preview mode and blocks DB routes cleanly at 503 PROTOTYPE_MODE", async () => {
+  const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), "ideavault-proto-app-"));
+  const localDir = path.join(tmpDir, ".local");
+  const activityLogPath = path.join(localDir, "activity.jsonl");
+  await fsp.mkdir(localDir, { recursive: true, mode: 0o700 });
+
+  let dbTouchCount = 0;
+  const failIfCalledDb = {
+    getPoolStats: () => ({ totalCount: 0, idleCount: 0, waitingCount: 0 }),
+    extractPgErrorCode: (e) => e?.code || null,
+    closePool: async () => {},
+    checkoutInteractiveClient: async () => {
+      dbTouchCount += 1;
+      throw new Error("DB must not be called in prototypeMode");
+    },
+    listIdeas: async () => {
+      dbTouchCount += 1;
+      throw new Error("DB must not be called in prototypeMode");
+    },
+    findRelatedIdeas: async () => {
+      dbTouchCount += 1;
+      throw new Error("DB must not be called in prototypeMode");
+    },
+    pingDatabase: async () => {
+      dbTouchCount += 1;
+      throw new Error("DB must not be called in prototypeMode");
+    },
+  };
+
+  const ctx = createApp({
+    prototypeMode: true,
+    db: failIfCalledDb,
+    localDir,
+    activityLogPath,
+    keepaliveMs: 60_000,
+  });
+  await ctx.startLifecycle();
+
+  const httpServer = await new Promise((resolve) => {
+    const s = ctx.app.listen(0, "127.0.0.1", () => resolve(s));
+  });
+  const port = httpServer.address().port;
+
+  function requestJson(method, reqPath, bodyObj = null) {
+    return new Promise((resolve, reject) => {
+      const payload = bodyObj !== null ? JSON.stringify(bodyObj) : null;
+      const headers = { Host: `127.0.0.1:${port}` };
+      if (payload !== null) {
+        headers["Content-Type"] = "application/json";
+        headers["Content-Length"] = Buffer.byteLength(payload);
+      }
+      const req = http.request(
+        { hostname: "127.0.0.1", port, method, path: reqPath, headers, agent: false },
+        (res) => {
+          let raw = "";
+          res.setEncoding("utf8");
+          res.on("data", (chunk) => {
+            raw += chunk;
+          });
+          res.on("end", () => {
+            resolve({ status: res.statusCode, body: JSON.parse(raw || "{}") });
+          });
+        }
+      );
+      req.on("error", reject);
+      if (payload !== null) req.write(payload);
+      req.end();
+    });
+  }
+
+  try {
+    const standbyRes = await requestJson("GET", "/api/standby");
+    assert.equal(standbyRes.status, 200);
+    assert.equal(standbyRes.body.prototypeMode, true);
+    assert.deepEqual(standbyRes.body.poolStats, { totalCount: 0, idleCount: 0, waitingCount: 0 });
+    assert.equal(standbyRes.body.budget.runsToday, 0);
+
+    const startRes = await requestJson("POST", "/api/roundtable/start", {
+      title: "Prototype Check Pitch",
+      notes: "Should return clean 503 PROTOTYPE_MODE without hitting DB or budget.",
+      tags: ["preview"],
+    });
+    assert.equal(startRes.status, 503);
+    assert.equal(startRes.body.errorCode, "PROTOTYPE_MODE");
+    assert.match(startRes.body.error, /Replay Demo \(Loop\)/);
+
+    const ideasRes = await requestJson("GET", "/api/ideas");
+    assert.equal(ideasRes.status, 503);
+    assert.equal(ideasRes.body.errorCode, "PROTOTYPE_MODE");
+
+    const syncRes = await requestJson("POST", "/api/constellation/sync", {});
+    assert.equal(syncRes.status, 503);
+    assert.equal(syncRes.body.errorCode, "PROTOTYPE_MODE");
+
+    // Verify budget.runsToday stayed at 0 and 0 DB sockets/calls occurred
+    const standbyAfter = await requestJson("GET", "/api/standby");
+    assert.equal(standbyAfter.body.budget.runsToday, 0);
+    assert.equal(dbTouchCount, 0);
+    assert.equal(ctx.roundtable.isRunning(), false);
+  } finally {
+    await ctx.shutdown(httpServer);
+    await fsp.rm(tmpDir, { recursive: true, force: true });
+  }
 });

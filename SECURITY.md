@@ -40,7 +40,7 @@ When graduating a prototype from an **AlloyDB Express** sandbox to production wo
    - Never run web servers, APIs, or autonomous coding agents as the `postgres` superuser in shared/production environments. Run migrations (`schema.sql`) with an admin role in CI/CD, and grant application/agent roles only `SELECT`, `INSERT`, `UPDATE` (plus `USAGE` on extensions and `EXECUTE` on `embedding`) on the `ideas` table.
 
 5. **Enforce Connectors (`--require-connectors`) & Strict TLS**
-   - Keep `--require-connectors` and `--ssl-mode=ENCRYPTED_ONLY` enabled on every AlloyDB instance so no client can bypass mTLS 1.3 and IAM identity verification—even inside private VPCs.
+   - Keep `--require-connectors` and `--ssl-mode=ENCRYPTED_ONLY` enabled on every AlloyDB instance so no client can bypass mTLS 1.3 and IAM identity verification, even inside private VPCs.
 
 6. **Enable Cloud Audit Logs, Query Insights & One-Click HA Graduation**
    - Enable Data Access audit logs (`alloydb.googleapis.com`) and AlloyDB **Query Insights** to audit agent queries and detect anomalous embeddings volume.

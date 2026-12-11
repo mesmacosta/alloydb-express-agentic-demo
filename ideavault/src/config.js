@@ -264,6 +264,7 @@ export function loadEnvAndConfig({
   return {
     repoRoot: REPO_ROOT,
     envPath,
+    prototypeMode: !requireDb,
     host,
     port,
     allowNonLoopback,

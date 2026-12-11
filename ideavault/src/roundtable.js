@@ -186,6 +186,17 @@ export function mapRoundtableError(err, db = null) {
     };
   }
   if (
+    code === "ENOENT" ||
+    /HARD GUARDRAIL: Missing repo-root \.env/i.test(String(err?.message || ""))
+  ) {
+    return {
+      errorCode: "ENV_MISSING",
+      httpStatus: 503,
+      message:
+        "Missing repo-root .env configuration. Run `cp .env.example .env && chmod 600 .env` for live AlloyDB, or click Replay Demo (Loop) for offline preview.",
+    };
+  }
+  if (
     (code && PG_OFFLINE_CODES.has(code)) ||
     (!code && /timeout|terminated unexpectedly|connection/i.test(String(err?.message || "")))
   ) {
@@ -703,7 +714,7 @@ export function createRoundtableEngine({
           starterTitle: state.beforeCard.title,
           starterNotes: state.beforeCard.notes,
           overlaps: state.overlaps,
-          extraContext: `Original User Pitch: ${state.starter.title} — ${state.starter.notes}`,
+          extraContext: `Original User Pitch: ${state.starter.title}: ${state.starter.notes}`,
         }),
       });
 

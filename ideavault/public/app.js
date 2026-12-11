@@ -123,6 +123,7 @@ const state = {
 let toastTimer = null;
 let turn1WarmupTimer = null;
 let turn1WarmupActive = false;
+let prototypeToastShown = false;
 let debounceTimer = null;
 let searchController = null;
 
@@ -253,6 +254,8 @@ function updateTopbarAndBudget() {
     }
   } else if (displayed.status === "failed" && displayed.errorCode === "DB_OFFLINE") {
     renderDbStatus(els.dbDot, els.dbStatusText, { status: "offline" });
+  } else if (meta?.prototypeMode) {
+    renderDbStatus(els.dbDot, els.dbStatusText, { status: "prototype" });
   } else {
     renderDbStatus(els.dbDot, els.dbStatusText, { status: "standby" });
   }
@@ -541,6 +544,13 @@ function applyStandbySnapshot(snap) {
   renderMap();
   renderFeed();
   renderVault();
+
+  if (snap?.prototypeMode && state.uiMode !== "replay" && !prototypeToastShown) {
+    prototypeToastShown = true;
+    showToast(
+      "Prototype preview mode (0 GCP / 0 DB sockets): click Replay Demo (Loop) to preview the full flow."
+    );
+  }
 }
 
 function handleLiveRoundtableUpdate(payload) {
@@ -879,7 +889,7 @@ els.runRoundtableBtn.addEventListener("click", async () => {
   } catch (err) {
     const fallbackMsg =
       err.status === 404
-        ? "Roundtable backend endpoints land in Phase 2 — use Replay Demo (Loop) to preview UI now."
+        ? "Roundtable backend endpoints land in Phase 2; use Replay Demo (Loop) to preview UI now."
         : err.message;
     setErrorBanner(els.errorBanner, fallbackMsg);
   }
@@ -924,7 +934,7 @@ els.resetDemoBtn.addEventListener("click", async () => {
     setErrorBanner(
       els.errorBanner,
       err.status === 404
-        ? "Reset endpoint lands in Phase 2 — local preview cleared."
+        ? "Reset endpoint lands in Phase 2; local preview cleared."
         : err.message
     );
   }
@@ -975,7 +985,7 @@ els.radarGateBtn.addEventListener("click", () => {
   els.radarGateBtn.setAttribute("aria-pressed", String(state.radarArmed));
   els.radarGateBtn.textContent = state.radarArmed
     ? "Live Radar: Armed (Active)"
-    : "Live Radar: Paused — Click to Search";
+    : "Live Radar: Paused (Click to Search)";
   if (state.radarArmed) {
     const query =
       els.searchInput.value.trim() || `${els.titleInput.value} ${els.notesInput.value}`.trim();

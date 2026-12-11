@@ -16,8 +16,28 @@ import { ROUNDTABLE_STARTERS } from "./schemas.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
+const PROTOTYPE_DB_ROUTES = [
+  ["POST", /^\/roundtable\/start$/],
+  ["POST", /^\/roundtable\/[^/]+\/promote$/],
+  ["POST", /^\/roundtable\/reset$/],
+  ["GET", /^\/health$/],
+  ["GET", /^\/ideas$/],
+  ["GET", /^\/ideas\/related$/],
+  ["POST", /^\/ideas$/],
+  ["POST", /^\/ideas\/seed-demo$/],
+  ["PATCH", /^\/ideas\/[^/]+\/status$/],
+  ["POST", /^\/constellation\/sync$/],
+];
+
+function isPrototypeBlockedDbRoute(method, reqPath) {
+  return PROTOTYPE_DB_ROUTES.some(
+    ([allowedMethod, pattern]) => allowedMethod === method && pattern.test(reqPath)
+  );
+}
+
 export function createApp({
   config = null,
+  prototypeMode = Boolean(config?.prototypeMode),
   db = defaultDb,
   localDir = path.join(REPO_ROOT, ".local"),
   activityLogPath = resolveActivityLogPath(),
@@ -119,6 +139,7 @@ export function createApp({
 
     return {
       state,
+      prototypeMode: Boolean(prototypeMode),
       poolStats,
       tailer: { status: tailerState.status, latestOkTs: tailerState.latestOkTs },
       idle: {
@@ -161,6 +182,17 @@ export function createApp({
       if (!res.headersSent) res.status(500).json({ error: "Failed to open event stream." });
     }
   });
+
+  if (prototypeMode) {
+    app.use("/api", (req, res, next) => {
+      if (!isPrototypeBlockedDbRoute(req.method, req.path)) return next();
+      return res.status(503).json({
+        errorCode: "PROTOTYPE_MODE",
+        error:
+          "Prototype preview mode (IDEAVAULT_PROTOTYPE_MODE=1): no AlloyDB connection configured. Click 'Replay Demo (Loop)' to preview offline, or configure .env and restart without IDEAVAULT_PROTOTYPE_MODE.",
+      });
+    });
+  }
 
   const embeddingLimiter = createRateLimiter({ windowMs: 60_000, max: 30 });
   app.use("/api", createRoundtableRouter({ roundtable, sseHub, constellationService, db, tailer }));
@@ -216,7 +248,7 @@ export async function startServer() {
   const cfg = loadEnvAndConfig({ requireDb: !prototypeMode });
   if (!prototypeMode) defaultDb.configureDb({ applicationName: cfg.applicationName, config: cfg });
 
-  const { app, startLifecycle, shutdown } = createApp({ config: cfg });
+  const { app, startLifecycle, shutdown } = createApp({ config: cfg, prototypeMode });
   await startLifecycle();
   const server = await new Promise((resolve, reject) => {
     const listener = app.listen(cfg.port, cfg.host, () => resolve(listener));

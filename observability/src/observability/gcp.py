@@ -119,7 +119,7 @@ def _http_error_to_panel(panel: str, exc: Exception, token: str | None = None) -
             )
         if code == 404:
             hint = (
-                "Cluster Not Found (Destroyed) — run `./scripts/provision-express.sh` to recreate."
+                "Cluster Not Found (Destroyed): run `./scripts/provision-express.sh` to recreate."
                 if panel in ("cluster", "instance")
                 else "HTTP 404: No Cloud Monitoring series found for target filter."
             )

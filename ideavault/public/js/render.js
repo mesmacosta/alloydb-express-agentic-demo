@@ -107,6 +107,10 @@ export function renderDbStatus(dotEl, textEl, state) {
       dotEl.classList.add("replay");
       textEl.textContent = "Replay · 0 DB sockets";
       break;
+    case "prototype":
+      dotEl.classList.add("replay");
+      textEl.textContent = "Preview · 0 DB sockets";
+      break;
     case "offline":
       dotEl.classList.add("offline");
       textEl.textContent = "DB offline (start ./scripts/proxy.sh)";
@@ -178,7 +182,7 @@ export function renderIdeasList(
     const card = createElement("div", { className: "card" });
     const msg = createElement("p", {
       className: "subtitle",
-      text: "Standby (0 DB sockets) — Click 'Wake & Load Vault' or '+ Seed 5 Demo Ideas' to query AlloyDB Express.",
+      text: "Standby (0 DB sockets): Click 'Wake & Load Vault' or '+ Seed 5 Demo Ideas' to query AlloyDB Express.",
     });
     card.append(msg);
     if (onWakeClick) {
@@ -198,7 +202,7 @@ export function renderIdeasList(
     const card = createElement("div", { className: "card" });
     const msg = createElement("p", {
       className: "subtitle compact",
-      text: "No sparks stored yet — click '+ Seed 5 Demo Ideas' or add one above.",
+      text: "No sparks stored yet: click '+ Seed 5 Demo Ideas' or add one above.",
     });
     card.append(msg);
     container.replaceChildren(card);
