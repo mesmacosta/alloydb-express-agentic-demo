@@ -63,6 +63,11 @@ while IFS= read -r raw_line || [[ -n "$raw_line" ]]; do
   key="${BASH_REMATCH[1]}"
   val="${BASH_REMATCH[2]}"
 
+  if [[ ! "$val" =~ ^\".*\"$ && ! "$val" =~ ^\'.*\'$ && "$val" == *'#'* ]]; then
+    echo "HARD GUARDRAIL: Unquoted '#' in $ENV_FILE line $LINE_NO (key $key). Wrap values containing '#' in double quotes or move comments to their own line." >&2
+    exit 1
+  fi
+
   # Strip matching surrounding single or double quotes
   if [[ "$val" =~ ^\"(.*)\"$ ]]; then
     val="${BASH_REMATCH[1]}"
@@ -219,7 +224,15 @@ const { execFileSync } = require("child_process");
 })().catch(() => process.exit(2));
 ' 2>/dev/null || true)"
 
-  if [[ -n "$ADC_EMAIL" && "$ADC_EMAIL" != "$GCP_EXPECTED_ACCOUNT" ]]; then
+  if [[ -z "$ADC_EMAIL" ]]; then
+    if [[ "${GUARD_ALLOW_OFFLINE_ADC_CHECK:-false}" == "true" ]]; then
+      echo "WARN: Skipping online ADC email verification (GUARD_ALLOW_OFFLINE_ADC_CHECK=true)." >&2
+    else
+      echo "HARD GUARDRAIL: Could not verify ADC signed-in email via oauth2.googleapis.com/tokeninfo." >&2
+      echo "Run 'gcloud auth application-default login' (or set GUARD_ALLOW_OFFLINE_ADC_CHECK=true only when offline)." >&2
+      exit 1
+    fi
+  elif [[ "$ADC_EMAIL" != "$GCP_EXPECTED_ACCOUNT" ]]; then
     echo "HARD GUARDRAIL: ADC signed-in identity ('$ADC_EMAIL') does not match GCP_EXPECTED_ACCOUNT." >&2
     echo "Fix with: gcloud auth application-default login" >&2
     exit 1

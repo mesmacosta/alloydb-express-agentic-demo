@@ -20,11 +20,12 @@ const CALLER_PROJECT_OVERRIDES = [
 ];
 
 export const DEFAULT_ROUNDTABLE_MODEL = "gemini-3.1-flash-lite";
-export const ALLOWED_ROUNDTABLE_MODELS = new Set([
-  "gemini-3.1-flash-lite",
-  "gemini-3.5-flash-lite",
-  "gemini-3.5-flash",
-]);
+export const ROUNDTABLE_MODEL_PRICING = Object.freeze({
+  "gemini-3.1-flash-lite": Object.freeze({ inputPer1M: 0.25, outputPer1M: 1.5 }),
+  "gemini-2.5-flash-lite": Object.freeze({ inputPer1M: 0.1, outputPer1M: 0.4 }),
+  "gemini-2.5-flash": Object.freeze({ inputPer1M: 0.3, outputPer1M: 2.5 }),
+});
+export const ALLOWED_ROUNDTABLE_MODELS = new Set(Object.keys(ROUNDTABLE_MODEL_PRICING));
 
 export const ROUNDTABLE_LIMIT_SPECS = Object.freeze({
   maxCallsPerRun: { envKey: "ROUNDTABLE_MAX_CALLS_PER_RUN", fallback: 4, min: 3, max: 4 },
@@ -112,6 +113,19 @@ export function parseSecureEnvFile(envPath = DEFAULT_ENV_PATH) {
           `HARD GUARDRAIL: Shell command substitution syntax is forbidden in .env (line ${i + 1}).`
         );
       }
+      const kvMatch = trimmed.match(/^([A-Z][A-Z0-9_]*)=(.*)$/);
+      if (kvMatch) {
+        const [, key, rawVal] = kvMatch;
+        const isQuoted =
+          rawVal.length >= 2 &&
+          ((rawVal.startsWith('"') && rawVal.endsWith('"')) ||
+            (rawVal.startsWith("'") && rawVal.endsWith("'")));
+        if (!isQuoted && rawVal.includes("#")) {
+          throw new Error(
+            `HARD GUARDRAIL: Unquoted '#' in .env (line ${i + 1}, key ${key}). Wrap values containing '#' in double quotes or move comments to their own line.`
+          );
+        }
+      }
     }
     return dotenv.parse(rawText);
   } catch (err) {
@@ -119,9 +133,11 @@ export function parseSecureEnvFile(envPath = DEFAULT_ENV_PATH) {
       throw new Error("HARD GUARDRAIL: .env must be a regular non-symlink file.");
     }
     if (err?.code === "ENOENT") {
-      throw new Error(
+      const missingErr = new Error(
         "HARD GUARDRAIL: Missing repo-root .env file. Run `cp .env.example .env && chmod 600 .env`."
       );
+      missingErr.code = "ENOENT";
+      throw missingErr;
     }
     throw err;
   } finally {
@@ -192,7 +208,20 @@ export function loadEnvAndConfig({
   requireDb = true,
   envOverride = null,
 } = {}) {
-  const fileEnv = envOverride ? { ...envOverride } : parseSecureEnvFile(envPath);
+  let fileEnv = {};
+  if (envOverride) {
+    fileEnv = { ...envOverride };
+  } else {
+    try {
+      fileEnv = parseSecureEnvFile(envPath);
+    } catch (err) {
+      if (!requireDb && err?.code === "ENOENT") {
+        fileEnv = {};
+      } else {
+        throw err;
+      }
+    }
+  }
   const mergedEnv = { ...fileEnv };
 
   for (const passthrough of [

@@ -14,7 +14,7 @@ import { computeClassicalMds } from "../src/constellation.js";
 import { createActivityTailer } from "../src/live-stream.js";
 import { handleSaveIdea } from "../src/mcp-server.js";
 import { createMissionCache } from "../src/mission-cache.js";
-import { buildBoundedPrompt, createRoundtableEngine } from "../src/roundtable.js";
+import { buildBoundedPrompt, createRoundtableEngine, mapRoundtableError } from "../src/roundtable.js";
 import {
   ArchitectProposalSchema,
   normalizeTags,
@@ -171,6 +171,16 @@ test("buildBoundedPrompt enforces <= 4,000 chars, untrusted delimiters, tag esca
 test("createBudgetMonitor enforces 2048-token floor, UTC rollovers, non-wake markers, fail-closed checks, cooldown, and no post-dispatch refund", async () => {
   assert.equal(OUTPUT_THINKING_FLOOR, 2048);
   assert.equal(estimateLlmMicros(300, 120), Math.ceil(100 * 0.25 + 2048 * 1.5));
+  assert.equal(estimateLlmMicros(300, 120, "gemini-2.5-flash-lite"), Math.ceil(100 * 0.1 + 2048 * 0.4));
+  assert.equal(estimateLlmMicros(300, 120, "gemini-2.5-flash"), Math.ceil(100 * 0.3 + 2048 * 2.5));
+
+  // Verify unexpected raw PostgreSQL error details are sanitized for HTTP/SSE responses
+  const rawLeakErr = new Error("secret internal table users_priv password mismatch");
+  const mappedUnknown = mapRoundtableError(rawLeakErr);
+  assert.equal(mappedUnknown.errorCode, "DB_ERROR");
+  assert.equal(mappedUnknown.httpStatus, 500);
+  assert.equal(mappedUnknown.message.includes("users_priv"), false);
+  assert.equal(mappedUnknown.message, "Roundtable execution failed due to an unexpected database error.");
 
   let currentMs = Date.UTC(2026, 11, 10, 23, 59, 0);
   const tmpDir = await fsp.mkdtemp(path.join(os.tmpdir(), "ideavault-budget-"));
@@ -1291,4 +1301,36 @@ test("MCP handleSaveIdea blocks >=85% duplicates by default and allows save with
   assert.equal(createCalls, 1);
   assert.equal(searchByIdCalls, 1);
   assert.ok(forced.content[0].text.includes("Saved to IdeaVault"));
+
+  // Enforce monthly embedding budget in handleSaveIdea
+  let budgetCheckedChars = 0;
+  const budgetBlocked = await handleSaveIdea(
+    {
+      title: "Budget Capped Spark",
+      notes: "Should stop cleanly before querying AlloyDB.",
+      tags: ["finops"],
+      force: false,
+    },
+    {
+      ...deps,
+      budget: {
+        hydrateSync: () => {},
+        checkEmbedBudget: (chars) => {
+          budgetCheckedChars = chars;
+          return {
+            ok: false,
+            error: "Monthly Vertex AI embedding character cap reached.",
+            measured: 99990,
+            cap: 100000,
+          };
+        },
+      },
+    }
+  );
+  assert.ok(budgetCheckedChars > 0);
+  assert.equal(budgetBlocked.blocked, true);
+  assert.equal(budgetBlocked.budgetCapped, true);
+  assert.equal(budgetBlocked.isError, true);
+  assert.equal(createCalls, 1);
+  assert.ok(budgetBlocked.content[0].text.includes("99990/100000"));
 });

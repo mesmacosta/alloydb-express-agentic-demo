@@ -1,7 +1,17 @@
 {
   "name": "ideavault-alloydb-express",
   "version": "0.1.0",
+  "private": true,
   "description": "Agent-ready Second Brain (Web UI + MCP Server) powered by AlloyDB Express Free Tier and in-database vector embeddings.",
+  "homepage": "https://github.com/mesmacosta/alloydb-express-agentic-demo#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mesmacosta/alloydb-express-agentic-demo.git",
+    "directory": "ideavault"
+  },
+  "bugs": {
+    "url": "https://github.com/mesmacosta/alloydb-express-agentic-demo/issues"
+  },
   "type": "module",
   "main": "src/server.js",
   "scripts": {

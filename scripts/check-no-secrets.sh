@@ -4,16 +4,24 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 ENV_FILE="$REPO_ROOT/.env"
+MODE="${1:-}"
 
-# Scan every non-ignored file in the repository for sensitive values loaded from local `.env`
-# plus universal credential/billing/private-DNS patterns before committing to a public repository.
+if [[ -n "$MODE" && "$MODE" != "--staged" ]]; then
+  echo "Usage: $0 [--staged]" >&2
+  exit 2
+fi
+
+# Scan staged git blobs (--staged) or non-ignored repository files for sensitive values
+# loaded from local `.env` plus universal credential/billing/private-DNS patterns.
 
 node -e '
+const { execFileSync } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
 const repoRoot = process.argv[1];
 const envFile = process.argv[2];
+const isStaged = process.argv[3] === "--staged";
 
 function parseEnv(filePath) {
   const out = {};
@@ -70,27 +78,80 @@ const excludedFilePatterns = [
   /\.tfstate(\..+)?$/,
   /\.terraform\.lock\.hcl$/,
   /\.py[cod]$/,
+  /^BLOG_POST.*\.md$/i,
+  /^blog\.md$/i,
 ];
 
 function isExcludedRel(relPath) {
+  const normalized = relPath.split(path.sep).join("/");
+  if (normalized === "docs/designs" || normalized.startsWith("docs/designs/")) return true;
   const base = path.basename(relPath);
   if (base === ".env.example") return false;
   return excludedFilePatterns.some((re) => re.test(base));
 }
 
-function collectFiles(dir) {
+function collectFilesFromFs(dir) {
   const files = [];
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (excludedDirs.has(entry.name) || entry.name.endsWith(".egg-info")) continue;
     const full = path.join(dir, entry.name);
     const rel = path.relative(repoRoot, full);
     if (entry.isDirectory()) {
-      files.push(...collectFiles(full));
+      files.push(...collectFilesFromFs(full));
     } else if (entry.isFile() && !isExcludedRel(rel)) {
-      files.push({ full, rel });
+      files.push({ rel, readBuf: () => fs.readFileSync(full) });
     }
   }
   return files;
+}
+
+function collectCandidates() {
+  const hasGit = fs.existsSync(path.join(repoRoot, ".git"));
+  if (isStaged) {
+    if (!hasGit) {
+      throw new Error("--staged requires a git repository.");
+    }
+    const raw = execFileSync("git", ["-C", repoRoot, "ls-files", "-z", "--cached"]);
+    return raw
+      .toString("utf8")
+      .split("\0")
+      .filter(Boolean)
+      .map((rel) => ({
+        rel,
+        readBuf: () => execFileSync("git", ["-C", repoRoot, "show", `:${rel}`]),
+      }));
+  }
+
+  if (hasGit) {
+    const raw = execFileSync("git", [
+      "-C",
+      repoRoot,
+      "ls-files",
+      "-z",
+      "--cached",
+      "--others",
+      "--exclude-standard",
+    ]);
+    return raw
+      .toString("utf8")
+      .split("\0")
+      .filter(Boolean)
+      .filter((rel) => {
+        if (isExcludedRel(rel)) return false;
+        const full = path.join(repoRoot, rel);
+        try {
+          return fs.lstatSync(full).isFile();
+        } catch {
+          return false;
+        }
+      })
+      .map((rel) => ({
+        rel,
+        readBuf: () => fs.readFileSync(path.join(repoRoot, rel)),
+      }));
+  }
+
+  return collectFilesFromFs(repoRoot);
 }
 
 function isBinaryBuffer(buf) {
@@ -142,10 +203,13 @@ function scanLines(rel, lines) {
 }
 
 const findings = [];
-const candidates = collectFiles(repoRoot);
+const candidates = collectCandidates();
 
-for (const { full, rel } of candidates) {
-  const buf = fs.readFileSync(full);
+for (const { rel, readBuf } of candidates) {
+  if (isStaged && isExcludedRel(rel)) {
+    findings.push(`${rel}: forbidden sensitive/local file staged for commit`);
+  }
+  const buf = readBuf();
   if (isBinaryBuffer(buf)) continue;
   const rawText = buf.toString("utf8");
   scanLines(rel, rawText.split(/\r?\n/));
@@ -162,5 +226,5 @@ if (findings.length > 0) {
   process.exit(1);
 }
 
-console.log(`check-no-secrets: clean (${candidates.length} tracked/candidate files scanned, 0 leaks).`);
-' "$REPO_ROOT" "$ENV_FILE"
+console.log(`check-no-secrets (${isStaged ? "staged" : "tree"}): clean (${candidates.length} tracked/candidate files scanned, 0 leaks).`);
+' "$REPO_ROOT" "$ENV_FILE" "$MODE"

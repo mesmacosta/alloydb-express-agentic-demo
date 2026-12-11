@@ -175,3 +175,18 @@ def test_load_config_rejects_bad_region_or_caller_override(
     _write_env(tmp_path / ".env", bad_region, 0o600)
     with pytest.raises(ConfigGuardrailError, match="preview region"):
         load_config(tmp_path)
+
+
+def test_load_config_rejects_unquoted_hash_and_accepts_quoted_hash(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("DB_PASSWORD", raising=False)
+    unquoted_hash = _valid_env_body() + "BILLING_ACCOUNT_ID=synthetic-bill-acct # inline comment\n"
+    _write_env(tmp_path / ".env", unquoted_hash, 0o600)
+    with pytest.raises(ConfigGuardrailError, match="Unquoted '#'"):
+        load_config(tmp_path)
+
+    quoted_hash = _valid_env_body() + 'BILLING_ACCOUNT_ID="synthetic-bill#acct"\n'
+    _write_env(tmp_path / ".env", quoted_hash, 0o600)
+    cfg = load_config(tmp_path)
+    assert "synthetic-bill#acct" in cfg.sensitive_literals

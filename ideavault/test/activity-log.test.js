@@ -314,7 +314,8 @@ test("config.js validates 0600/0400 non-symlink .env, rejects command substituti
         "DB_PASSWORD=strong-local-test-pw",
         "ROUNDTABLE_MAX_CALLS_PER_RUN=99",
         "ROUNDTABLE_MAX_RUNS_PER_DAY=abc",
-        "ROUNDTABLE_MODEL_ID=gemini-3.5-flash",
+        'DB_PASSWORD="MyStrong#Pass1234!"',
+        "ROUNDTABLE_MODEL_ID=gemini-2.5-flash",
       ].join("\n"),
       { mode: 0o600 }
     );
@@ -327,11 +328,19 @@ test("config.js validates 0600/0400 non-symlink .env, rejects command substituti
     });
     assert.equal(cfg600.roundtable.maxCallsPerRun, 4);
     assert.equal(cfg600.roundtable.maxRunsPerDay, 20);
-    assert.equal(cfg600.roundtable.modelId, "gemini-3.5-flash");
+    assert.equal(cfg600.roundtable.modelId, "gemini-2.5-flash");
+    assert.equal(cfg600.db.password, "MyStrong#Pass1234!");
     assert.equal(cfg600.db.connectTimeoutMillis, 45000);
     assert.equal("gcp" in cfg600, false);
 
     assert.equal(resolveRoundtableModelId("unlisted-model"), "gemini-3.1-flash-lite");
+    assert.equal(resolveRoundtableModelId("gemini-2.5-flash-lite"), "gemini-2.5-flash-lite");
+
+    // Missing .env succeeds when requireDb: false (prototype preview mode) and fails when requireDb: true
+    const missingEnvPath = path.join(tmpDir, "missing.env");
+    const protoCfg = loadEnvAndConfig({ envPath: missingEnvPath, callerEnv: {}, requireDb: false });
+    assert.equal(protoCfg.roundtable.modelId, "gemini-3.1-flash-lite");
+    assert.throws(() => loadEnvAndConfig({ envPath: missingEnvPath, callerEnv: {}, requireDb: true }), /Missing repo-root \.env/);
 
     await fsp.chmod(envFile, 0o400);
     const parsed400 = parseSecureEnvFile(envFile);
@@ -353,6 +362,9 @@ test("config.js validates 0600/0400 non-symlink .env, rejects command substituti
         }),
       /conflicts/
     );
+
+    await fsp.writeFile(envFile, "DB_PASSWORD=unquoted#secret\n", { mode: 0o600 });
+    assert.throws(() => parseSecureEnvFile(envFile), /HARD GUARDRAIL: Unquoted '#'/);
 
     await fsp.writeFile(envFile, "GCP_PROJECT_ID=$(whoami)\n", { mode: 0o600 });
     assert.throws(() => parseSecureEnvFile(envFile), /substitution syntax is forbidden/);

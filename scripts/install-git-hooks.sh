@@ -16,7 +16,7 @@ cat > "$HOOK_PATH" <<'EOF'
 #!/usr/bin/env bash
 set -euo pipefail
 REPO_ROOT="$(git rev-parse --show-toplevel)"
-exec "$REPO_ROOT/scripts/check-no-secrets.sh"
+exec "$REPO_ROOT/scripts/check-no-secrets.sh" --staged
 EOF
 
 chmod +x "$HOOK_PATH"

@@ -3,6 +3,8 @@ import { fileURLToPath } from "node:url";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
+import { createBudgetMonitor } from "./budget.js";
+import { clampRoundtableLimits, loadEnvAndConfig } from "./config.js";
 import {
   closePool,
   configureDb,
@@ -18,14 +20,34 @@ const DUPLICATE_BLOCK_THRESHOLD = 0.85;
 
 /**
  * Duplicate-safe handler for the MCP `save_idea` tool.
- * Runs in-DB pgvector similarity before inserting unless `force === true`.
+ * Checks monthly embedding budget (if provided) and runs in-DB pgvector similarity
+ * before inserting unless `force === true`.
  */
 export async function handleSaveIdea(
   { title, notes, tags = [], force = false },
-  deps = { createIdea, findRelatedIdeas, findRelatedIdeasById }
+  deps = { createIdea, findRelatedIdeas, findRelatedIdeasById, budget: null }
 ) {
   const cleanTitle = String(title || "").trim();
   const cleanNotes = String(notes || "").trim();
+
+  if (deps.budget?.checkEmbedBudget) {
+    deps.budget.hydrateSync?.();
+    const plannedEmbedChars = `${cleanTitle}: ${cleanNotes}`.length * (force ? 1 : 2);
+    const budgetCheck = deps.budget.checkEmbedBudget(plannedEmbedChars);
+    if (!budgetCheck.ok) {
+      return {
+        blocked: true,
+        budgetCapped: true,
+        isError: true,
+        content: [
+          {
+            type: "text",
+            text: `${budgetCheck.error} (${budgetCheck.measured}/${budgetCheck.cap} chars).`,
+          },
+        ],
+      };
+    }
+  }
 
   if (!force) {
     const preMatches = await deps.findRelatedIdeas({
@@ -86,7 +108,16 @@ export async function handleSaveIdea(
   };
 }
 
-export function createIdeaVaultMcpServer(deps = { createIdea, findRelatedIdeas, findRelatedIdeasById, listIdeas, updateIdeaStatus }) {
+export function createIdeaVaultMcpServer(
+  deps = {
+    createIdea,
+    findRelatedIdeas,
+    findRelatedIdeasById,
+    listIdeas,
+    updateIdeaStatus,
+    budget: null,
+  }
+) {
   const server = new McpServer({
     name: "ideavault-alloydb-mcp",
     version: "0.1.0",
@@ -109,7 +140,9 @@ export function createIdeaVaultMcpServer(deps = { createIdea, findRelatedIdeas, 
     async ({ title, notes, tags = [], force = false }) => {
       try {
         const result = await handleSaveIdea({ title, notes, tags, force }, deps);
-        return { content: result.content };
+        return result.isError
+          ? { isError: true, content: result.content }
+          : { content: result.content };
       } catch (err) {
         console.error("MCP save_idea failed:", err.message);
         return {
@@ -135,6 +168,21 @@ export function createIdeaVaultMcpServer(deps = { createIdea, findRelatedIdeas, 
     },
     async ({ query, limit }) => {
       try {
+        if (deps.budget?.checkEmbedBudget) {
+          deps.budget.hydrateSync?.();
+          const budgetCheck = deps.budget.checkEmbedBudget(query.length);
+          if (!budgetCheck.ok) {
+            return {
+              isError: true,
+              content: [
+                {
+                  type: "text",
+                  text: `${budgetCheck.error} (${budgetCheck.measured}/${budgetCheck.cap} chars).`,
+                },
+              ],
+            };
+          }
+        }
         const matches = await deps.findRelatedIdeas({
           queryText: query,
           limit,
@@ -232,9 +280,24 @@ async function shutdown(signal) {
 
 async function main() {
   configureDb({ applicationName: "ideavault-mcp" });
+  let limits = clampRoundtableLimits({});
+  try {
+    const cfg = loadEnvAndConfig({ requireDb: false });
+    if (cfg?.roundtable) limits = cfg.roundtable;
+  } catch {
+    // Fall back to default clamped limits if .env is absent or unconfigured
+  }
+  const budget = createBudgetMonitor({ limits });
   process.on("SIGINT", () => shutdown("SIGINT"));
   process.on("SIGTERM", () => shutdown("SIGTERM"));
-  const server = createIdeaVaultMcpServer();
+  const server = createIdeaVaultMcpServer({
+    createIdea,
+    findRelatedIdeas,
+    findRelatedIdeasById,
+    listIdeas,
+    updateIdeaStatus,
+    budget,
+  });
   const transport = new StdioServerTransport();
   await server.connect(transport);
   console.error("IdeaVault MCP server connected on stdio");

@@ -1,6 +1,10 @@
 import fs from "node:fs";
 import { appendActivityEvent, resolveActivityLogPath } from "./activity-log.js";
-import { clampRoundtableLimits } from "./config.js";
+import {
+  clampRoundtableLimits,
+  DEFAULT_ROUNDTABLE_MODEL,
+  ROUNDTABLE_MODEL_PRICING,
+} from "./config.js";
 
 export const OUTPUT_THINKING_FLOOR = 2048;
 export const RESERVED_MICROS_PER_CALL = 3500;
@@ -16,16 +20,21 @@ function utcMonthKey(ms) {
 }
 
 /**
- * Estimates per-call Gemini 3.1 Flash Lite cost in micro-USD:
- *   $0.25 / 1M input tokens + $1.50 / 1M output/thinking tokens,
- * with a mandatory 2,048-token output/thinking floor for worst-case budget safety.
+ * Estimates per-call Vertex AI Gemini cost in micro-USD using per-model rates
+ * and a mandatory 2,048-token output/thinking floor for worst-case budget safety.
  */
-export function estimateLlmMicros(promptChars, rawOutputChars) {
+export function estimateLlmMicros(
+  promptChars,
+  rawOutputChars,
+  modelId = DEFAULT_ROUNDTABLE_MODEL
+) {
+  const pricing =
+    ROUNDTABLE_MODEL_PRICING[modelId] || ROUNDTABLE_MODEL_PRICING[DEFAULT_ROUNDTABLE_MODEL];
   const pChars = Math.max(0, Number(promptChars || 0));
   const oChars = Math.max(0, Number(rawOutputChars || 0));
   const inputTokens = Math.ceil(pChars / 3);
   const outputTokens = Math.max(Math.ceil(oChars / 3), OUTPUT_THINKING_FLOOR);
-  return Math.ceil(inputTokens * 0.25 + outputTokens * 1.5);
+  return Math.ceil(inputTokens * pricing.inputPer1M + outputTokens * pricing.outputPer1M);
 }
 
 function eventDedupKey(ev) {
@@ -335,7 +344,11 @@ export function createBudgetMonitor({
         };
       }
 
-      const reservedMicros = limits.maxCallsPerRun * RESERVED_MICROS_PER_CALL;
+      const perCallReserveMicros = Math.max(
+        RESERVED_MICROS_PER_CALL,
+        estimateLlmMicros(4000, 0, limits.modelId)
+      );
+      const reservedMicros = limits.maxCallsPerRun * perCallReserveMicros;
       const usdCapMicros = maxMonthlyMicrosCap();
       if (estUsdMicrosThisMonth + reservedMicros > usdCapMicros) {
         return {
@@ -399,9 +412,10 @@ export function createBudgetMonitor({
       latencyMs = 0,
       ok = true,
       errorCode = null,
+      modelId = limits.modelId || DEFAULT_ROUNDTABLE_MODEL,
     } = {}) {
       rollCalendarIfNeeded();
-      const estMicros = estimateLlmMicros(promptChars, rawOutputChars);
+      const estMicros = estimateLlmMicros(promptChars, rawOutputChars, modelId);
       try {
         const event = await appendActivityEvent(
           {

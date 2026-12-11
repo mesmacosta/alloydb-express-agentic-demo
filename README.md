@@ -29,9 +29,9 @@ This architecture is designed to **run inside AlloyDB Express’s monthly free q
 
 ### Real Monthly Usage Math
 
-- **Weekend & IDE Dogfooding ("Second Brain"):** ~12–16 active CU-hours/month + `~71 MiB` storage (PG 18 + WAL baseline) + `500` saved ideas + `1,000` semantic searches = **\$0.00 AlloyDB** + **~\$0.009 Vertex AI embeddings**.
+- **Weekend & IDE Dogfooding ("Second Brain"):** ~12–16 active CU-hours/month + `~71 MiB` storage (PG 18 + WAL baseline) + `500` saved ideas + `1,000` semantic searches = **$0.00 AlloyDB** + **~$0.009 Vertex AI embeddings**.
 - **In-SQL Multi-Agent Roundtable Demos:** Measured live execution runs `3` `ai.generate('gemini-3.1-flash-lite')` turns + `1` `pgvector` HNSW search at **`$0.0096` est. USD** (`9,592` micro-USD with our conservative `2,048`-token thinking floor). Fail-closed `ROUNDTABLE_*` caps enforce `$1.00/mo` default ceiling (`20` runs/day, `200` runs/mo).
-- **Agent Sandbox Integration Tests (`npm run test:sandbox`):** Inserts `3` ephemeral sparks (`662` chars ≈ `\$0.000017`), validates `0.761` vs `0.451` cosine ranking (`278ms` observed), and deletes all test rows.
+- **Agent Sandbox Integration Tests (`npm run test:sandbox`):** Inserts `3` ephemeral sparks (`662` chars ≈ `$0.000017`), validates `0.761` vs `0.451` cosine ranking (`278ms` observed), and deletes all test rows.
 
 > [!WARNING]
 > **Cost Guardrail — Do Not Defeat the 15-Minute Scale-to-Zero Timer:**  
@@ -49,7 +49,9 @@ IdeaVault separates SQL/in-database AI execution from read-only telemetry into t
 
 ## Visual Walkthrough
 
-### Standby RPG Arena, Winning Trophy Finale & Idea Graveyard Finale
+### Roundtable Personas & Standby Hub
+
+![Meet the IdeaVault Roundtable Crew](docs/assets/agents-lineup.png)
 
 ![Standby Hub](docs/assets/roundtable-standby.png)
 
@@ -67,13 +69,13 @@ IdeaVault separates SQL/in-database AI execution from read-only telemetry into t
 
 Everything in this repository has been provisioned and tested end-to-end against live **AlloyDB Express (PostgreSQL 18.4)**:
 
-- [x] **Multi-Layer Project & Secret Guardrails:** Owner-only (`0600`) `.env` parsed without shell `source`, caller override checks, ADC token identity verification, OpenTofu `lifecycle { precondition }` locks, `-var` flag blocking in `scripts/tofu.sh`, and automated leak scanning (`scripts/check-no-secrets.sh` + optional `pre-commit` hook).
+- [x] **Multi-Layer Project & Secret Guardrails:** Owner-only (`0600`) `.env` parsed without shell `source`, caller override checks, fail-closed ADC token identity verification, OpenTofu `lifecycle { precondition }` locks, `-var` flag blocking in `scripts/tofu.sh`, and automated leak scanning (`scripts/check-no-secrets.sh --staged` + optional `pre-commit` hook).
 - [x] **Declarative GCP Enablement (`terraform/`):** `15` OpenTofu resources enabling required APIs, binding `roles/aiplatform.user` to the AlloyDB service identity, and creating a least-privilege app Service Account with redacted sensitive outputs.
 - [x] **Zero-Trust AlloyDB Express Provisioning (`scripts/provision-express.sh`):** PostgreSQL 18 `--enable-express` cluster (`--flags-file` password delivery keeping secrets out of `ps aux`) and 1-vCPU primary instance (`--enable-public-dns`, `--require-connectors`, `--ssl-mode=ENCRYPTED_ONLY`, and `google_ml_integration` flags) reaching `READY` in **`~26s`**.
 - [x] **SHA-256 Verified Auth Proxy Tunnel (`scripts/install-auth-proxy.sh`, `scripts/proxy.sh`):** Pinned `v1.18.0` checksum verification before atomic install and loopback-only (`127.0.0.1:5432`) mTLS 1.3 tunneling.
 - [x] **In-Database AI & Live Agent Sandbox (`ideavault/`):** Pure-Node schema initialization (`npm run db:init`, verifying `roundtable_runs` incl. `reject` constraint and `ai.generate`) plus `npm run test:sandbox` (`0.761` related vs `0.451` unrelated similarity in `278ms`) and `34/34` zero-socket unit/HTTP/CSP/sprite tests (`0` `npm audit` vulnerabilities).
 - [x] **16-Bit Pixel-Art RPG Roundtable (`ideavault/src/roundtable.js`, `ideavault/public/`):** Light-themed, strict-CSP two-tab workspace (`Roundtable` + `Vault`) featuring 20 self-hosted Gemini Nano Banana sprites across Architect, Skeptic, Scope Cutter, AlloyDB Core, and Antigravity IDE; live 4-step in-SQL review (`PROPOSE` -> `pgvector` `OVERLAP_CHECK` -> `CRITIQUE` -> `REFINE_VERDICT` with `promote`/`pivot`/`merge`/`reject` Idea Graveyard verdicts) on a single pooled connection; `$0` dual-cycle Win+Lose **Replay Demo (Loop)**; **Screenshot Mask**; and live Antigravity MCP dock pulses.
-- [x] **Zero-Wake Terminal Observability (`observability/`, `./scripts/dashboard.sh`) & Secret Hygiene:** Process-isolated Python Textual TUI (`0` DB drivers, `uv.lock`, `24/24` tests passing) rendering GCP Monitoring v3 telemetry, `50 CU-hr` / `2 GB` attainment, and MTD embedding + `roundtable_llm` spend from `.local/activity.jsonl`.
+- [x] **Zero-Wake Terminal Observability (`observability/`, `./scripts/dashboard.sh`) & Secret Hygiene:** Process-isolated Python Textual TUI (`0` DB drivers, `uv.lock`, `25/25` tests passing) rendering GCP Monitoring v3 telemetry, `50 CU-hr` / `2 GB` attainment, and MTD embedding + `roundtable_llm` spend from `.local/activity.jsonl`.
 
 ---
 
@@ -110,8 +112,8 @@ Everything in this repository has been provisioned and tested end-to-end against
 └── ideavault/                   # Full-stack Node.js Roundtable + Vault + MCP server + Python example
     ├── schema.sql               # ideas (HNSW + GENERATED vector) & logged roundtable_runs (11 cols)
     ├── package.json             # Strictly 5 runtime deps (0 ML SDKs, 0 frontend build tooling)
-    ├── src/                     # config, host-guard, activity-log, schemas, db, budget, constellation,
-    │                            # mission-cache, live-stream, roundtable, mcp-server, server, routes/
+    ├── src/                     # config, host-guard, activity-log, schemas, db, budget, personas,
+    │                            # constellation, mission-cache, live-stream, roundtable, mcp-server, server, routes/
     ├── public/                  # Strict-CSP HTML/CSS/ESM: index.html, styles.css, app.js,
     │                            # js/{api,render,hub,idea-card,demo-driver,constellation}.js
     ├── scripts/                 # Pure-Node init-schema.js & test-agent-sandbox.js
@@ -127,7 +129,15 @@ Everything in this repository has been provisioned and tested end-to-end against
 - **OpenTofu `>= 1.6`** (`tofu`)
 - **Google Cloud SDK** (`gcloud` with `beta` component)
 - **Billing-enabled GCP Project** (AlloyDB Express includes a monthly Free Tier of 50 Compute Unit hours + 2 GB storage)
+- **`uv` *(optional)*:** Needed only if you run the standalone terminal observability dashboard ([`./scripts/dashboard.sh`](./scripts/dashboard.sh))
 - *(No local `psql` binary required — schema initialization runs in pure Node.js via `npm run db:init`.)*
+
+> [!TIP]
+> **Instant Zero-GCP UI Preview:** Want to explore the 16-bit Roundtable UI and `$0` Replay Demo before provisioning anything on Google Cloud? Run:
+> ```bash
+> npm --prefix ideavault install && IDEAVAULT_PROTOTYPE_MODE=1 npm --prefix ideavault start
+> ```
+> Then open `http://127.0.0.1:3000` and click **Replay Demo (Loop)**.
 
 ---
 
@@ -186,15 +196,14 @@ Creates a PostgreSQL 18 `--enable-express` cluster (passing `--password` via a `
 
 ### 5. Initialize Schema, Run Agent Sandbox Tests & Launch IdeaVault
 
-In a second terminal:
+In a second terminal from the repository root:
 
 ```bash
-cd ideavault
-npm install
-npm test               # local unit, Roundtable state, HTTP/SSE/CSRF, MDS & strict-CSP checks (0 DB sockets)
-npm run db:init        # applies schema.sql (ideas + logged roundtable_runs, drops legacy tables)
-npm run test:sandbox   # verifies real Vertex AI embeddings + vector search on Express
-npm start              # boots IdeaVault at http://127.0.0.1:3000 in Zero-Wake Standby
+npm --prefix ideavault install
+npm --prefix ideavault test               # local unit, Roundtable state, HTTP/SSE/CSRF, MDS & strict-CSP checks (0 DB sockets)
+npm --prefix ideavault run db:init        # applies schema.sql (ideas + logged roundtable_runs, verifies ai.generate)
+npm --prefix ideavault run test:sandbox   # verifies real Vertex AI embeddings + vector search on Express
+npm --prefix ideavault start              # boots IdeaVault at http://127.0.0.1:3000 in Zero-Wake Standby
 ```
 
 Inside `http://127.0.0.1:3000`:
@@ -227,6 +236,8 @@ Configure delayed-email Cloud Billing Budget alerts (50% / 90% / 100%) after add
   }
 }
 ```
+
+![Antigravity IDE MCP Dock Active Pulse](docs/assets/mcp-dock-pulse.png)
 
 ---
 

@@ -95,7 +95,15 @@ def _parse_allowlisted_env(env_path: Path) -> dict[str, str]:
                 )
 
             key, val = match.groups()
-            if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+            is_quoted = len(val) >= 2 and (
+                (val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")
+            )
+            if not is_quoted and "#" in val:
+                raise ConfigGuardrailError(
+                    f"HARD GUARDRAIL: Unquoted '#' in .env line {line_no} (key {key}). "
+                    "Wrap values containing '#' in double quotes or move comments to their own line."
+                )
+            if is_quoted:
                 val = val[1:-1]
 
             if "$(" in val or "`" in val:

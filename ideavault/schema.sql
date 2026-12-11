@@ -37,11 +37,8 @@ CREATE TABLE IF NOT EXISTS ideas (
 CREATE INDEX IF NOT EXISTS ideas_embedding_hnsw_idx
     ON ideas USING hnsw (idea_embedding vector_cosine_ops);
 
--- 4. Retire legacy Mission Control swarm table and create single logged Roundtable table
+-- 4. Logged Multi-Agent Roundtable sessions table
 -- Intentionally has NO generated vector column ($0 extra embedding spend on run persistence).
-DROP INDEX IF EXISTS swarm_ephemeral_tasks_run_status_idx;
-DROP TABLE IF EXISTS swarm_ephemeral_tasks;
-
 CREATE TABLE IF NOT EXISTS roundtable_runs (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     starter_key TEXT,

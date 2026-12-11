@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: ideavault/package-lock.json
+
+      - name: Install IdeaVault dependencies
+        run: npm --prefix ideavault ci
+
+      - name: Run IdeaVault unit & CSP tests
+        run: npm --prefix ideavault test
+
+      - name: Run npm production audit
+        run: npm --prefix ideavault audit --omit=dev
+
+      - name: Set up Python & uv
+        uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.11"
+
+      - name: Sync observability virtualenv
+        run: uv sync --project observability --frozen
+
+      - name: Run observability pytest suite
+        run: uv run --project observability pytest
+
+      - name: Run ruff lint check
+        run: uv run --project observability ruff check observability ideavault/python_example
+
+      - name: Check shell script syntax
+        run: |
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
+
+      - name: Run secret leak scanner
+        run: ./scripts/check-no-secrets.sh
+
+      - name: Set up OpenTofu
+        uses: opentofu/setup-opentofu@v1
+        with:
+          tofu_version: 1.8.8
+
+      - name: Validate OpenTofu configuration
+        run: |
+          tofu -chdir=terraform fmt -check -diff
+          tofu -chdir=terraform init -backend=false
+          tofu -chdir=terraform validate

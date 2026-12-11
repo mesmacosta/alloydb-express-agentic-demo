@@ -27,41 +27,6 @@ import {
 const BACKOFF_SCHEDULE_MS = [1000, 2000, 5000, 10000];
 const DEFAULT_RADAR_PROMPT = "Start typing an idea or search phrase to query AlloyDB vectors...";
 
-const FALLBACK_STARTERS = Object.freeze([
-  {
-    key: "overlap-critic",
-    label: "AI Agent Deduplicator",
-    title: "AI Agent Idea Deduplicator on AlloyDB",
-    notes:
-      "Check incoming agent feature ideas against past sparks in AlloyDB Express using pgvector cosine search and Gemini SQL critique before saving to the vault.",
-    tags: ["agents", "alloydb", "pgvector"],
-  },
-  {
-    key: "pr-sandbox",
-    label: "PR DB Branching",
-    title: "Zero-Cost PR Database Branching for Agents",
-    notes:
-      "Provision an auto-pausing AlloyDB Express database per pull request so autonomous coding agents run real schema migrations and vector queries in CI.",
-    tags: ["agents", "postgres", "ci"],
-  },
-  {
-    key: "cost-guard",
-    label: "SQL Cost Guardrail",
-    title: "Real-Time SQL Query Cost Guardrail",
-    notes:
-      "Inspect BigQuery and PostgreSQL query plans before execution and halt runaway scans that exceed a per-session dollar budget.",
-    tags: ["finops", "sql", "guardrails"],
-  },
-  {
-    key: "bloat-trap",
-    label: "Blockchain SQL (Trap)",
-    title: "Full Blockchain Consensus Engine Inside AlloyDB Triggers",
-    notes:
-      "Replace PostgreSQL ACID transactions with a proof-of-work blockchain ledger written in PL/pgSQL triggers across 40 microservices for storing simple TODO notes.",
-    tags: ["blockchain", "triggers", "overkill"],
-  },
-]);
-
 const initialParams = new URLSearchParams(window.location.search);
 
 const els = {
@@ -131,7 +96,7 @@ const state = {
   uiMode: "live",
   standbyMeta: null,
   idleLastOkMs: null,
-  starters: [...FALLBACK_STARTERS],
+  starters: [],
   selectedStarterKey: "overlap-critic",
   hasHydratedLastRun: false,
   liveRun: null,
@@ -209,7 +174,16 @@ function getActiveStarterObject() {
       isEmptyCustom: rawTitle.length < 3,
     };
   }
-  return state.starters.find((s) => s.key === state.selectedStarterKey) || state.starters[0];
+  return (
+    state.starters.find((s) => s.key === state.selectedStarterKey) ||
+    state.starters[0] || {
+      key: state.selectedStarterKey || "overlap-critic",
+      label: "Loading...",
+      title: "Loading starter presets...",
+      notes: "Waiting for /api/standby starter catalog.",
+      tags: [],
+    }
+  );
 }
 
 function getDisplayedRun() {
@@ -425,15 +399,36 @@ function stopReplayMode() {
 }
 
 function renderStarterChips() {
-  const buttons = Array.from(els.starterChipsContainer.querySelectorAll(".starter-chip"));
-  for (const btn of buttons) {
-    const key = btn.dataset.starter;
-    const starter = state.starters.find((s) => s.key === key);
-    if (starter) {
-      btn.textContent = starter.label;
+  const container = els.starterChipsContainer;
+  if (!container) return;
+  container.replaceChildren();
+
+  for (const starter of state.starters) {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "starter-chip";
+    if (starter.key === "bloat-trap") {
+      btn.classList.add("trap-chip");
     }
-    btn.classList.toggle("active", key === state.selectedStarterKey);
+    if (starter.key === state.selectedStarterKey) {
+      btn.classList.add("active");
+    }
+    btn.dataset.starter = starter.key;
+    btn.textContent = starter.label;
+    container.appendChild(btn);
   }
+
+  const customBtn = document.createElement("button");
+  customBtn.type = "button";
+  customBtn.id = "customStarterChip";
+  customBtn.className = "starter-chip";
+  if (state.selectedStarterKey === "custom") {
+    customBtn.classList.add("active");
+  }
+  customBtn.dataset.starter = "custom";
+  customBtn.textContent = "Custom...";
+  container.appendChild(customBtn);
+
   els.customIdeaBar.classList.toggle("hidden", state.selectedStarterKey !== "custom");
 }
 

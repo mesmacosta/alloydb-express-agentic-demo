@@ -27,7 +27,6 @@ async function initSchema() {
 
   const { rows: checkRows } = await pool.query(`
     SELECT to_regclass('public.roundtable_runs') AS roundtable_tbl,
-           to_regclass('public.swarm_ephemeral_tasks') AS legacy_swarm_tbl,
            EXISTS (
              SELECT 1
                FROM pg_proc p
@@ -38,7 +37,6 @@ async function initSchema() {
   const check = checkRows[0] || {};
   console.log(
     `Verified schema: roundtable_runs=${check.roundtable_tbl || "missing"}, ` +
-      `swarm_ephemeral_tasks=${check.legacy_swarm_tbl || "dropped"}, ` +
       `ai.generate=${Boolean(check.has_ai_generate)}`
   );
 
